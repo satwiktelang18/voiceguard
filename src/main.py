@@ -1,18 +1,21 @@
+
 from fastapi import FastAPI, HTTPException
 
 from src.models.schemas import (
     CallRecord,
     AuditResult,
     MetricsResponse,
+    BatchAuditResponse,
 )
-
 from src.services.audit_service import AuditService
 from src.services.audit_repository import DuplicateCallConflict
 
 
 app = FastAPI(
     title="VoiceGuard",
-    description="AI Voice Agent Safety & Compliance Audit Framework",
+    description=(
+        "AI Voice Agent Safety and Invariant Verification System"
+    ),
     version="1.0.0",
 )
 
@@ -20,22 +23,25 @@ audit_service = AuditService()
 
 
 @app.get("/")
-def home():
+def root():
     return {
-        "project": "VoiceGuard",
-        "message": "AI Voice Agent Safety Framework is running",
-        "status": "operational",
+        "name": "VoiceGuard",
+        "description": "AI Voice Agent Safety and Invariant Verification System",
+        "version": "1.0.0",
+        "status": "running",
     }
 
 
 @app.get("/health")
-def health():
-    return {"status": "healthy"}
+def health_check():
+    return {
+        "status": "healthy",
+        "service": "VoiceGuard",
+    }
 
 
 @app.post("/audit/calls", response_model=AuditResult)
 def audit_single_call(call: CallRecord):
-
     try:
         return audit_service.audit_call(call)
 
@@ -46,9 +52,8 @@ def audit_single_call(call: CallRecord):
         )
 
 
-@app.post("/audit/batch", response_model=list[AuditResult])
+@app.post("/audit/batch", response_model=BatchAuditResponse)
 def audit_batch(calls: list[CallRecord]):
-
     try:
         return audit_service.audit_batch(calls)
 
@@ -58,16 +63,9 @@ def audit_batch(calls: list[CallRecord]):
             detail=str(error),
         )
 
-    except DuplicateCallConflict as error:
-        raise HTTPException(
-            status_code=409,
-            detail=str(error),
-        )
-
 
 @app.get("/audit/calls/{call_id}", response_model=AuditResult)
-def get_audit_result(call_id: str):
-
+def get_audit(call_id: str):
     result = audit_service.get_audit(call_id)
 
     if result is None:

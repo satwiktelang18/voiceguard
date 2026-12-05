@@ -89,3 +89,16 @@ class MetricsResponse(BaseModel):
     passed_calls: int
     total_violations: int
     rule_counts: dict[str, int]
+
+class BatchItemResult(BaseModel):
+    call_id: str
+    status: Literal["success", "failed"]
+    result: AuditResult | None = None
+    error: str | None = None
+
+
+class BatchAuditResponse(BaseModel):
+    total: int
+    successful: int
+    failed: int
+    results: list[BatchItemResult]

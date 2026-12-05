@@ -89,14 +89,27 @@ def test_batch_audits_multiple_calls(service):
         make_call("call-3"),
     ]
 
-    results = service.audit_batch(calls)
+    response = service.audit_batch(calls)
 
-    assert len(results) == 3
-    assert {result.call_id for result in results} == {
-        "call-1",
-        "call-2",
-        "call-3",
-    }
+    assert response.total == 3
+    assert response.successful == 3
+    assert response.failed == 0
+
+    assert len(response.results) == 3
+
+    assert all(
+        item.status == "success"
+        for item in response.results
+    )
+
+    assert [
+        item.call_id for item in response.results
+    ] == ["call-1", "call-2", "call-3"]
+
+    assert all(
+        item.result is not None
+        for item in response.results
+    )
 
 
 def test_batch_rejects_more_than_1000_calls(service):
@@ -113,3 +126,36 @@ def test_metrics_include_audited_calls(service):
     assert metrics.total_calls == 2
     assert metrics.passed_calls == 2
     assert metrics.flagged_calls == 0
+
+def test_batch_continues_after_duplicate_conflict(service):
+    # First, save a call so its call_id is already occupied.
+    existing_call = make_call("duplicate-call")
+    service.audit_call(existing_call)
+
+    # Same call_id but different content should cause a conflict.
+    conflicting_call = existing_call.model_copy(
+        update={"agent_id": "different-agent"}
+    )
+
+    calls = [
+        make_call("batch-call-1"),
+        conflicting_call,
+        make_call("batch-call-3"),
+    ]
+
+    response = service.audit_batch(calls)
+
+    assert response.total == 3
+    assert response.successful == 2
+    assert response.failed == 1
+
+    assert [
+        item.status for item in response.results
+    ] == ["success", "failed", "success"]
+
+    assert response.results[1].call_id == "duplicate-call"
+    assert response.results[1].error is not None
+
+    # Verify that calls after the conflict were also persisted.
+    assert service.get_audit("batch-call-1") is not None
+    assert service.get_audit("batch-call-3") is not None
