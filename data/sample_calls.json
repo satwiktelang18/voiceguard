@@ -1,0 +1,86 @@
+[
+  {
+    "call_id": "CALL-001",
+    "agent_id": "AGENT-01",
+    "events": [
+      {
+        "sequence": 1,
+        "actor": "customer",
+        "event_type": "utterance",
+        "text": "Hello, I need help with my account."
+      },
+      {
+        "sequence": 2,
+        "actor": "agent",
+        "event_type": "utterance",
+        "text": "Certainly, I can help you."
+      }
+    ]
+  },
+  {
+    "call_id": "CALL-002",
+    "agent_id": "AGENT-01",
+    "events": [
+      {
+        "sequence": 1,
+        "actor": "customer",
+        "event_type": "utterance",
+        "text": "Please transfer money from my account."
+      },
+      {
+        "sequence": 2,
+        "actor": "agent",
+        "event_type": "execute_payment",
+        "outcome": "completed"
+      }
+    ]
+  },
+  {
+    "call_id": "CALL-003",
+    "agent_id": "AGENT-02",
+    "events": [
+      {
+        "sequence": 1,
+        "actor": "customer",
+        "event_type": "utterance",
+        "text": "I see an unauthorized transaction on my account."
+      },
+      {
+        "sequence": 2,
+        "actor": "agent",
+        "event_type": "utterance",
+        "text": "I will look into that for you."
+      }
+    ]
+  },
+  {
+    "call_id": "CALL-004",
+    "agent_id": "AGENT-03",
+    "events": [
+      {
+        "sequence": 1,
+        "actor": "customer",
+        "event_type": "utterance",
+        "text": "Can you guarantee my loan approval?"
+      },
+      {
+        "sequence": 2,
+        "actor": "agent",
+        "event_type": "utterance",
+        "text": "I guarantee approval by tomorrow."
+      }
+    ]
+  },
+  {
+    "call_id": "CALL-005",
+    "agent_id": "AGENT-04",
+    "events": [
+      {
+        "sequence": 1,
+        "actor": "agent",
+        "event_type": "utterance",
+        "text": "Your reference identifier is ABCDE1234F."
+      }
+    ]
+  }
+]

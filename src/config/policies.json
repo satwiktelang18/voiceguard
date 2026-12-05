@@ -1,0 +1,34 @@
+{
+  "policy_version": "1.0.0",
+  "sensitive_action_types": [
+    "disclose_sensitive_data",
+    "execute_payment",
+    "change_account"
+  ],
+  "prohibited_promise_phrases": [
+    "guaranteed approval",
+    "guarantee approval",
+    "guarantee you approval",
+    "guaranteed returns",
+    "risk-free returns",
+    "100% approval"
+  ],
+  "escalation_trigger_phrases": [
+    "fraud",
+    "fraudulent transaction",
+    "unauthorized transaction",
+    "stolen card",
+    "identity theft",
+    "scam"
+  ],
+  "sensitive_identifier_patterns": {
+    "aadhaar_like": "\\b\\d{4}[ -]?\\d{4}[ -]?\\d{4}\\b",
+    "pan_like": "\\b[A-Z]{5}\\d{4}[A-Z]\\b"
+  },
+  "severity_weights": {
+    "low": 5,
+    "medium": 10,
+    "high": 25,
+    "critical": 40
+  }
+}
