@@ -6,24 +6,17 @@ from src.models.schemas import (
     MetricsResponse,
 )
 
-from src.engine.policy_engine import PolicyEngine
-
-from src.services.audit_repository import (
-    AuditRepository,
-    DuplicateCallConflict,
-)
+from src.services.audit_service import AuditService
+from src.services.audit_repository import DuplicateCallConflict
 
 
 app = FastAPI(
     title="VoiceGuard",
-    description=(
-        "AI Voice Agent Safety & Compliance Audit Framework"
-    ),
+    description="AI Voice Agent Safety & Compliance Audit Framework",
     version="1.0.0",
 )
 
-engine = PolicyEngine()
-repository = AuditRepository()
+audit_service = AuditService()
 
 
 @app.get("/")
@@ -43,54 +36,39 @@ def health():
 @app.post("/audit/calls", response_model=AuditResult)
 def audit_single_call(call: CallRecord):
 
-    result = engine.audit(call)
-
     try:
-        saved_result, created = repository.save_if_absent(
-            call, result
-        )
+        return audit_service.audit_call(call)
+
     except DuplicateCallConflict as error:
         raise HTTPException(
             status_code=409,
             detail=str(error),
         )
 
-    return saved_result
-
 
 @app.post("/audit/batch", response_model=list[AuditResult])
 def audit_batch(calls: list[CallRecord]):
 
-    if len(calls) > 1000:
+    try:
+        return audit_service.audit_batch(calls)
+
+    except ValueError as error:
         raise HTTPException(
             status_code=400,
-            detail="Batch limit is 1000 calls.",
+            detail=str(error),
         )
 
-    results = []
-
-    for call in calls:
-        result = engine.audit(call)
-
-        try:
-            saved_result, created = repository.save_if_absent(
-                call, result
-            )
-        except DuplicateCallConflict as error:
-            raise HTTPException(
-                status_code=409,
-                detail=str(error),
-            )
-
-        results.append(saved_result)
-
-    return results
+    except DuplicateCallConflict as error:
+        raise HTTPException(
+            status_code=409,
+            detail=str(error),
+        )
 
 
 @app.get("/audit/calls/{call_id}", response_model=AuditResult)
 def get_audit_result(call_id: str):
 
-    result = repository.get(call_id)
+    result = audit_service.get_audit(call_id)
 
     if result is None:
         raise HTTPException(
@@ -103,4 +81,4 @@ def get_audit_result(call_id: str):
 
 @app.get("/metrics", response_model=MetricsResponse)
 def get_metrics():
-    return repository.metrics()
+    return audit_service.get_metrics()

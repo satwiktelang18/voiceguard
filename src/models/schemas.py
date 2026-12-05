@@ -75,6 +75,7 @@ class AuditResult(BaseModel):
     call_id: str
     status: Literal["passed", "flagged"]
     risk_score: int
+    risk_level: Literal["low", "medium", "high", "critical"] = "low"
     violation_count: int
     violations: list[Violation]
     processing_ms: float

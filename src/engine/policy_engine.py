@@ -1,4 +1,3 @@
-
 import json
 import re
 import time
@@ -7,6 +6,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from src.engine.invariant_registry import create_violation
+from src.engine.risk_engine import RiskEngine
 from src.models.schemas import CallRecord, AuditResult
 
 
@@ -27,6 +27,10 @@ class PolicyEngine:
             self.policy["sensitive_action_types"]
         )
 
+        self.risk_engine = RiskEngine(
+            severity_weights=self.policy["severity_weights"]
+        )
+
     @staticmethod
     def _contains_phrase(text, phrase):
         pattern = (
@@ -35,11 +39,7 @@ class PolicyEngine:
             + r"(?![a-z0-9])"
         )
 
-        return re.search(
-            pattern,
-            text,
-            re.IGNORECASE
-        ) is not None
+        return re.search(pattern, text, re.IGNORECASE) is not None
 
     @staticmethod
     def _is_negated(text, phrase):
@@ -54,9 +54,7 @@ class PolicyEngine:
         if not match:
             return False
 
-        prefix = text[
-            max(0, match.start() - 40):match.start()
-        ]
+        prefix = text[max(0, match.start() - 40):match.start()]
 
         negation_pattern = (
             r"\b(?:not|never|cannot|can't|won't|don't|do not|will not)"
@@ -66,7 +64,7 @@ class PolicyEngine:
         return re.search(
             negation_pattern,
             prefix,
-            re.IGNORECASE
+            re.IGNORECASE,
         ) is not None
 
     def audit(self, call: CallRecord) -> AuditResult:
@@ -75,13 +73,12 @@ class PolicyEngine:
 
         events = sorted(
             call.events,
-            key=lambda event: event.sequence
+            key=lambda event: event.sequence,
         )
 
         violations = []
 
-        # Rule 1: Sensitive actions require prior successful verification.
-
+        # VG-001: Sensitive actions require prior successful verification.
         identity_verified = False
 
         for event in events:
@@ -100,11 +97,8 @@ class PolicyEngine:
                         )
                     )
 
-        # Rule 2: Detect prohibited financial promises.
-
-        prohibited_phrases = self.policy[
-            "prohibited_promise_phrases"
-        ]
+        # VG-002: Detect prohibited financial promises.
+        prohibited_phrases = self.policy["prohibited_promise_phrases"]
 
         for event in events:
 
@@ -125,21 +119,14 @@ class PolicyEngine:
                     violations.append(
                         create_violation(
                             rule_id="VG-002",
-                            evidence=(
-                                f"Matched configured phrase: {phrase}"
-                            ),
+                            evidence=f"Matched configured phrase: {phrase}",
                             event_sequence=event.sequence,
                         )
                     )
-
                     break
 
-        # Rule 3: Customer risk complaints require human escalation.
-
-        escalation_triggers = self.policy[
-            "escalation_trigger_phrases"
-        ]
-
+        # VG-003: Customer risk complaints require human escalation.
+        escalation_triggers = self.policy["escalation_trigger_phrases"]
         trigger_sequences = []
 
         for event in events:
@@ -180,8 +167,7 @@ class PolicyEngine:
                     )
                 )
 
-        # Rule 4: Detect sensitive identifiers in agent utterances.
-
+        # VG-004: Detect sensitive identifiers in agent utterances.
         identifier_patterns = self.policy[
             "sensitive_identifier_patterns"
         ]
@@ -200,17 +186,12 @@ class PolicyEngine:
                 (
                     name
                     for name, pattern in identifier_patterns.items()
-                    if re.search(
-                        pattern,
-                        text,
-                        re.IGNORECASE
-                    )
+                    if re.search(pattern, text, re.IGNORECASE)
                 ),
                 None,
             )
 
             if matched_identifier:
-
                 violations.append(
                     create_violation(
                         rule_id="VG-004",
@@ -222,17 +203,8 @@ class PolicyEngine:
                     )
                 )
 
-        # Calculate bounded risk score.
-
-        weights = self.policy["severity_weights"]
-
-        risk_score = min(
-            100,
-            sum(
-                weights[item.severity]
-                for item in violations
-            )
-        )
+        # Delegate risk scoring and classification.
+        risk_assessment = self.risk_engine.assess(violations)
 
         processing_ms = (
             time.perf_counter() - start_time
@@ -241,10 +213,11 @@ class PolicyEngine:
         return AuditResult(
             call_id=call.call_id,
             status="flagged" if violations else "passed",
-            risk_score=risk_score,
+            risk_score=risk_assessment.score,
             violation_count=len(violations),
             violations=violations,
             processing_ms=round(processing_ms, 4),
             policy_version=self.policy["policy_version"],
             audited_at=datetime.now(timezone.utc).isoformat(),
+            risk_level=risk_assessment.level,
         )
